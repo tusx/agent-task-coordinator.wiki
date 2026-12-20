@@ -117,60 +117,70 @@ If a parent, device or profile is missing or the work overlaps, stop before assi
 
 ### Before you start
 
-Use a normal user account on your Linux coordinator host or paired worker. Get the authorized repository and compatible reviewed version before cloning.
+Use a normal Linux user on the machine you are setting up. A worker joins an existing ATC server. The public repository contains the worker, not the coordinator.
 
-### Steps
+### Check prerequisites
 
-1. Choose the coordinator to host ATC or a worker to connect to an existing coordinator. The public checkout below contains the worker, not the coordinator. Use a trusted complete checkout for the server.
-2. Check Git and user services on either Linux host. Check Go and the intended harness on a worker, or rootless Podman on a server. Run only the check for your intended harness.
+On either machine, check Git and user systemd:
 
 ```sh
 command -v git
 systemctl --user show-environment >/dev/null
 ```
 
+On the worker, check Go (the current source build requires Go 1.27.5 or newer):
+
 ```sh
 go version
 ```
 
-For a Codex worker:
+Check only the harness you will use:
+
+**Codex**
 
 ```sh
 command -v codex
 ```
 
-For a Claude Code worker:
+**Claude Code**
 
 ```sh
 command -v claude
 ```
 
+On a coordinator host, check that Podman is rootless. Expect `true`:
+
 ```sh
 podman info --format '{{.Host.Security.Rootless}}'  # coordinator only; expect true
 ```
 
-3. **Worker only:** clone the public checkout. If you already have a checkout, open a terminal there instead. This is source setup, not a stable binary release. Before building, check out the exact reviewed commit your administrator provides.
+### Install a worker
 
-```sh
-git clone https://github.com/tusx/agent-task-coordinator.git
-cd agent-task-coordinator
-git log -1 --format='%h %s'
-```
+1. Clone the public worker source, or open your existing checkout:
+   ```sh
+   git clone https://github.com/tusx/agent-task-coordinator.git
+   cd agent-task-coordinator
+   git log -1 --format='%h %s'
+   ```
 
-```sh
-printf 'Reviewed commit or tag: '
-IFS= read -r atc_ref
-test -n "$atc_ref" && git switch --detach -- "$atc_ref"
-```
+2. Select the reviewed revision from your administrator. There is no stable public server-and-worker release yet:
+   ```sh
+   printf 'Reviewed commit or tag: '
+   IFS= read -r atc_ref
+   test -n "$atc_ref" && git switch --detach -- "$atc_ref"
+   ```
 
-4. Open **Devices → Pair device** in the owner's dashboard. Copy the coordinator URL and use the one-time pairing code in the installer prompt, not on the command line or in chat. From the reviewed worker checkout run:
+3. In the owner's dashboard, open **Devices → Pair device**. In the worker terminal, install the device. Enter the URL and one-time pairing code only when prompted:
+   ```sh
+   ./scripts/setup.sh device
+   systemctl --user is-active atc-device.service
+   ```
 
-```sh
-./scripts/setup.sh device
-systemctl --user is-active atc-device.service
-```
+4. Approve the matching device in **Devices**, then activate only the intended profile.
 
-5. **Coordinator only:** clone the complete repository approved by your administrator. Check out the reviewed commit or release as in step 3. Confirm the checkout contains `coordinator/` before installing; choose `both` only if you want a worker installed here too. Configure the intended HTTPS origin before enrolling the owner if other machines will connect.
+### Install a coordinator instead
+
+Clone the trusted **full** ATC repository provided by your administrator. Select its reviewed revision as above:
 
 ```sh
 printf 'Trusted full ATC repository URL: '
@@ -178,43 +188,36 @@ IFS= read -r atc_repo
 test -n "$atc_repo" && git clone -- "$atc_repo" atc && cd atc
 ```
 
+Confirm the full checkout has the coordinator source and install only the coordinator:
+
 ```sh
 test -d coordinator && ./scripts/setup.sh containers
 systemctl --user is-active atc-coordinator.service
 ```
 
-If the server is installed but owner setup was deferred, resume from its checkout in a local terminal:
+If owner enrollment was deferred, first configure the intended HTTPS origin for remote use, then complete enrollment locally:
 
 ```sh
 ./scripts/finish-setup.sh
 ```
 
-6. In **Devices**, confirm the worker is online, then activate only the intended profile. Pairing alone does not start work.
-
 ### Check it worked
 
-The coordinator dashboard opens on the intended origin; a worker shows online and compatible, with the selected profile confirmed.
+Open the intended coordinator dashboard. A paired worker appears online under **Devices**, with the selected profile confirmed. Pairing alone does not start work.
 
-### If it does not work
+### If it doesn't work
 
-If no reviewed version is available for your role, or pairing does not match, stop and ask the instance owner. Do not switch origins or reset keys blindly.
+Stop if the checkout, device, or profile does not match what your administrator approved. Do not re-pair an existing worker or change its keys as a troubleshooting shortcut.
 
 ## Update ATC software or reload a profile
 
 ### Before you start
 
-Use the owner account and the existing checkout on the machine whose software you are updating. Verify the stable release, no conflicting local changes, idle work and a coordinator backup.
+Work from the existing checkout on the machine you intend to update. Review a compatible stable release. Make a verified backup before updating a coordinator. Do not update or restart a machine with active work; for the coordinator, also check that its queue is empty.
 
-### Steps
+### Check the checkout
 
-1. Software updates and profile reloads are separate. A profile reload changes how future work runs on a specific already-paired device. A software update changes the worker binary, the coordinator, or both.
-2. If you already have a Git checkout, run git status --short from it. If it reports local changes, preserve them before updating. Compare your checked-out version with the latest trusted stable release for your installation. If none exists, do not guess a tag or install from an unknown branch.
-3. For a full checkout that includes the release update scripts, review the release notes and make a verified backup before a coordinator update. Wait for ATC to have no running or queued work before touching the coordinator; before updating a particular worker, make sure that device has no active work. Use ./scripts/update.sh containers for the server or ./scripts/update.sh device for the worker; use both only if both are installed and approved for that downtime.
-4. The current checkout updater may first fast-forward the reviewed release and stop. Read the update notes and rerun the same role command to apply only after review. If it reports no stable release, fails, or local history differs, stop and inspect rather than forcing Git or restarting blindly.
-5. To reload a profile without a software update, use Devices to see what the device confirmed and which profile is waiting. Use Profiles → Approve idle reload for an eligible version. For Manual activation required, use the Profile activation and reload topic and the confirmed device terminal command.
-6. Settings can check for releases when a repository is configured. It is not a combined browser installer. A future updater would show the exact profile or installed component, current and target versions, whether a reload or restart is required, and require approval before applying only that selection. No automatic software upgrade is enabled by the profile reload setting.
-
-**Check the existing checkout first** (read-only; use the directory you originally cloned):
+From the checkout, inspect the local changes and installed source version:
 
 ```sh
 git status --short
@@ -223,24 +226,33 @@ cat VERSION
 git tag --points-at HEAD
 ```
 
-**Worker software only** (idle worker, reviewed release, and clean checkout):
+If the working tree is dirty or no compatible stable release is available, stop. Don't force Git or replace the checkout with an unreviewed branch.
+
+### Update the worker software
+
+On the idle worker, in its checkout:
 
 ```sh
 ./scripts/update.sh device
 ```
 
-**Coordinator software only** (complete checkout, verified backup and no active or queued work):
-
-```sh
-./scripts/update.sh containers
-```
-
-If the updater says it changed the checkout and asks you to rerun, read the notes before repeating the same command. If no stable compatible release is available, stop. Status checks, run on the matching machine:
+Check that the worker unit is active and the binary reports the intended version:
 
 ```sh
 systemctl --user is-active atc-device.service
 "$HOME/.local/bin/atc-device" version
 ```
+
+### Update the coordinator software instead
+
+From its full checkout, with a verified backup and an idle ATC instance:
+
+```sh
+./scripts/update.sh containers
+```
+
+Check the coordinator service and local health endpoint:
+
 ```sh
 systemctl --user is-active atc-coordinator.service
 curl -fsS "http://127.0.0.1:$(cat "$HOME/.config/atc/port")/health"
@@ -248,43 +260,44 @@ curl -fsS "http://127.0.0.1:$(cat "$HOME/.config/atc/port")/health"
 
 ### Check it worked
 
-Check the reported installed version, coordinator health and worker reconnect. A profile-only change instead must match the device’s confirmed profile version.
+The updater may first fast-forward the checkout and stop. Read the release notes before repeating the same role command. Reopen the dashboard and verify the worker reconnects after an upgrade.
 
-### If it does not work
+### Reload only a profile
 
-If validation fails, keep or restore the last verified release and its backup. Do not force Git or retry an unknown upgrade blindly.
+A profile reload is not a software update and does not need a GitHub release. Go to **Devices → How to apply this profile** or read [Profile activation and reload](#profile-activation-and-reload).
 
 ## Profile activation and reload
 
 ### Before you start
 
-On your ATC dashboard identify the exact device and profile. For manual activation, open a terminal on that device as the worker’s normal user and wait until the device is idle.
+In ATC, open **Devices**, find the worker, and note the exact profile and version. Wait for it to be idle before applying a manual change.
 
-### Steps
+### Manual activation required
 
-1. Open Devices and use How to apply this profile to jump straight to this article. The latest version is applied only when the device confirms it.
-2. Profile approval required: sign in to the paired machine as the worker user and run the command below. Check the profile name and version, type y only for the one you intend, and enter the owner’s fresh authenticator code at the terminal prompt if requested. Answer n for other profiles.
-3. Assisted first installation only: open Devices and select Approve Codex profile or Approve Claude profile if the online device offers that button. Complete the owner confirmation, then follow the device’s activation prompt. Existing profile reloads do not use this button.
-4. Waiting for profile approval: open Profiles, choose Approve idle reload on that pending version if shown, and complete the confirmation. For future model-only edits you can check Reload these model settings once this device is idle while saving.
-5. Pending profile reload: wait for the device to be connected and idle. Refresh Devices to check progress. Do not restart a running worker just to clear that label.
-6. Manual activation required: wait for active work to stop. On the paired device as the worker user, run the worker command below. Check the name and version, choose y for that profile and n for any other. An already activated profile normally needs no new code. Return to Devices and wait for Latest profile applied.
-7. Waiting for device confirmation: keep the worker online. If the versions still differ, check that the activation was performed under the worker’s account on the right device. Do not re-pair or reset credentials to work around a pending profile.
-8. If the dashboard returns to sign-in, use a fresh code there. Reading the Wiki never needs an extra code, and codes should never go into chat or task notes.
-9. A loaded profile shows what the worker is configured to request, not proof that the provider used a particular model or tier.
-
-**On the paired worker, as its normal service user**, paste this to fetch or apply the approved profile. It works even if the binary is not on your PATH:
+On the paired worker, open a terminal as the normal account that runs its ATC worker service. Paste:
 
 ```sh
 "$HOME/.local/bin/atc-device" fetch
 ```
 
-If the installation uses a custom instance name, check the existing service first; use the executable and instance from that installation rather than the default above.
+At the prompt, enter `y` for the matching profile and version, and `n` for any others. If a fresh owner authenticator code is required, enter it only at the local prompt.
+
+### Other profile states
+
+- **Waiting for profile approval:** open **Profiles**, select the pending version, and click **Approve idle reload** if offered.
+- **Pending profile reload:** leave the device online and wait for it to become idle. No restart is needed.
+- **Assisted first install:** in **Devices**, choose **Approve Codex profile** or **Approve Claude profile** only if shown for the matching device. Follow the device prompt.
+
+### Only if your installation explicitly requires a worker restart
+
+A normal fetch does not require restarting anything. If the device has a custom instance name, identify its unit first:
 
 ```sh
 systemctl --user list-unit-files 'atc*-device.service' --no-legend
 ```
 
-A profile fetch normally does **not** require restarting the worker. Only if the procedure for your installation explicitly calls for a worker restart, confirm that the worker is idle and restart only its user unit, not the computer:
+For the default `atc-device.service`, and only when the worker is idle, restart and check just that user unit:
+
 ```sh
 systemctl --user restart atc-device.service
 systemctl --user is-active atc-device.service
@@ -292,11 +305,11 @@ systemctl --user is-active atc-device.service
 
 ### Check it worked
 
-Devices shows Latest profile applied for the exact version. A profile reload does not certify which model or tier a later run actually used.
+Refresh **Devices**. **Latest profile applied** means that exact version was confirmed by the device. It does not independently verify a model or tier used on a subsequent run.
 
-### If it does not work
+### If it doesn't work
 
-If still pending, check the terminal account, profile version and online device state. Reauthenticate only if ATC actually prompts; never paste codes into tasks.
+Check that you used the right device, account, and version. Do not reboot or re-pair the device to clear a pending profile.
 
 ## Blockers and Work Questions
 
@@ -420,6 +433,7 @@ If the bridge is unavailable, preserve scope and notify the coordinator. Do not 
 ### Before you start
 
 Open the completed task on the intended ATC instance and collect the worker’s result and agreed acceptance tests.
+
 **Where to do this:** use the dashboard or an authorized MCP client as described below. Do not try to replace role checks or approvals with terminal commands.
 
 ### Steps
