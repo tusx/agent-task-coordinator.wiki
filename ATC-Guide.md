@@ -348,6 +348,8 @@ Open the applicable device and profile in ATC. Check supported options and your 
 3. Use Profiles or the coordinator’s list_profiles tool for the live device’s available models. Entries depend on the profile and harness; this guide is not a current model catalogue.
 4. ATC records requested and reported model settings separately. Missing evidence should be identified as missing, not represented as verification.
 
+When no model or service tier is pinned by the resolved task and profile settings, the harness chooses its default. Workers should not stop just to ask which model to use. ATC records the actual model only when the harness reports it. If a setting is not reported, ATC records that fact and ordinary work continues. A confirmed mismatch for a pinned setting, a provider rejection, or an explicitly strict verification profile is handled separately. A new profile version can require a fresh run instead of resuming an older session.
+
 ### Check it worked
 
 The target device confirms the new profile. For a test run, compare requested and reported settings; unknown evidence remains unknown.
