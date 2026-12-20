@@ -343,7 +343,7 @@ Open the applicable device and profile in ATC. Check supported options and your 
 
 ### Steps
 
-1. Open Profiles → edit the harness profile. Set the model, tier and effort, check the device supports them, then save and activate the new version. An explicit task override wins unless a rule locks the setting. Running jobs retain their settings.
+1. Open **Profiles → View** to inspect the saved defaults and device status. No authenticator code is needed to view this summary. To make changes, choose **Edit** and complete the existing authenticator prompt. Set the model, tier and effort, check the device supports them, then save and activate the new version. An explicit task override wins unless a rule locks the setting. Running jobs retain their settings.
 2. Harness default uses the normal workflow. Plan first asks for a plan before implementation. Approval policy controls permission prompts, not what permissions the worker has.
 3. Use Profiles or the coordinator’s list_profiles tool for the live device’s available models. Entries depend on the profile and harness; this guide is not a current model catalogue.
 4. ATC records requested and reported model settings separately. Missing evidence should be identified as missing, not represented as verification.
